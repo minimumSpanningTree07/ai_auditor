@@ -104,6 +104,20 @@ def get_report(
     )
 
 
+
+def get_reports() -> list[dict[str, Any]]:
+    return _request(
+        "GET",
+        "/api/reports",
+    )
+
+
+def get_report_html(invoice_id: str) -> str:
+    return _request(
+        "GET",
+        f"/api/invoices/{invoice_id}/report/html",
+    )
+
 def upload_invoice(
     filename: str,
     content: bytes,

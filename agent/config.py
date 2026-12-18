@@ -399,11 +399,12 @@ def load_settings() -> Settings:
             "bedrock/amazon.titan-embed-text-v1",
         ),
 
-        # Cohere Embed English v3 produces 1024-dimensional
-        # embeddings.
+        # Amazon Titan Text Embeddings v1 produces 1536-dimensional
+        # embeddings. Keep this aligned with .env.example and the
+        # Qdrant collection configuration.
         embedding_dimension=_get_int(
             "EMBEDDING_DIMENSION",
-            1024,
+            1536,
         ),
 
         # ----------------------------------------------------

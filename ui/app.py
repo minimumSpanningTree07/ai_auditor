@@ -25,7 +25,7 @@ st.subheader("Live processing pipeline")
 active=[x for x in uploads if str(x.get("status") or "").lower() in {"queued","processing","waiting"}]
 st.caption("The stage below is read from the agent's operational status table. Refresh the page to poll the latest state.")
 st.dataframe([
-    {"File":x.get("file_name"),"Stage":x.get("stage_label") or status(x.get("stage")),"Progress":f"{x.get('progress_percent',0)}%","Status":status(x.get("status")),"Message":x.get("message") or "","Updated":x.get("updated_at") or "—"}
+    {"File":x.get("file_name"),"Stage":x.get("stage_label") or status(x.get("stage")),"Status":status(x.get("status")),"Message":x.get("message") or "","Updated":x.get("updated_at") or "—"}
     for x in uploads
 ], use_container_width=True, hide_index=True)
 

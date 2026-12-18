@@ -56,7 +56,32 @@ def _ensure_invoice_id(
     return str(uuid.uuid4())
 
 
-def _save_html_report(invoice_id: str, report: dict[str, Any] | None) -> str | None:
+def _report_base_name(state: dict[str, Any]) -> str:
+    """Build a stable report filename from the original invoice filename."""
+    import re
+
+    source_name = str(state.get("file_name") or "invoice")
+    # Incoming files may be stored as <checksum>__<original-name>.pdf.
+    # The checksum is an internal collision-avoidance prefix, not part of
+    # the user's invoice/PDF name, so exclude it from generated reports.
+    source_name = re.sub(
+        r"^[0-9a-f]{32}__",
+        "",
+        source_name,
+        flags=re.IGNORECASE,
+    )
+    stem = Path(source_name).stem or "invoice"
+    # Keep report names filesystem-safe while preserving the readable
+    # original PDF/DOCX/image filename.
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-") or "invoice"
+    return f"{stem}_report"
+
+
+def _save_html_report(
+    invoice_id: str,
+    report: dict[str, Any] | None,
+    report_base_name: str,
+) -> str | None:
     if not report:
         return None
     reports_dir = Path(settings.reports_dir)
@@ -66,7 +91,7 @@ def _save_html_report(invoice_id: str, report: dict[str, Any] | None) -> str | N
     rows = "".join(f"<tr><td>{esc(d.get('type'))}</td><td>{esc(d.get('severity'))}</td><td>{esc(d.get('message'))}</td><td>{esc(d.get('status'))}</td></tr>" for d in discrepancies) or "<tr><td colspan='4'>No unresolved discrepancies.</td></tr>"
     inv = report.get("invoice") or {}
     html = f"""<!doctype html><html><head><meta charset='utf-8'><title>Invoice Audit {esc(inv.get('invoice_number'))}</title><style>body{{font-family:Inter,Arial,sans-serif;background:#f6f8fa;color:#17212b;padding:32px}}main{{max-width:1100px;margin:auto;background:#fff;padding:32px;border-radius:18px}}h1{{margin-bottom:4px}}.meta{{color:#66727d;margin-bottom:24px}}table{{width:100%;border-collapse:collapse;margin-top:12px}}th,td{{padding:10px;border-bottom:1px solid #e3e8ed;text-align:left}}th{{background:#f6f8fa}}.badge{{display:inline-block;padding:6px 10px;border-radius:999px;background:#eaf5f2;color:#0f5f59;font-weight:700}}</style></head><body><main><h1>Invoice Audit Report</h1><div class='meta'>{esc(inv.get('invoice_number') or 'Unknown')} · {esc(inv.get('vendor_name') or 'Unknown vendor')}</div><p><span class='badge'>{esc(report.get('validation_status'))}</span> &nbsp; Recommendation: <b>{esc(report.get('recommendation'))}</b> &nbsp; Audit score: <b>{esc(report.get('audit_score'))}/100</b></p><h2>Invoice</h2><table><tr><th>Field</th><th>Value</th></tr>{''.join(f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k,v in inv.items() if k != 'line_items')}</table><h2>Unresolved discrepancies</h2><table><tr><th>Type</th><th>Severity</th><th>Message</th><th>Status</th></tr>{rows}</table><h2>Validation</h2><pre>{esc(report.get('validation'))}</pre><h2>Human review</h2><pre>{esc(report.get('human_review'))}</pre></main></body></html>"""
-    path=reports_dir / f"{invoice_id}.html"
+    path=reports_dir / f"{report_base_name}.html"
     path.write_text(html,encoding="utf-8")
     return str(path)
 
@@ -74,6 +99,7 @@ def _save_html_report(invoice_id: str, report: dict[str, Any] | None) -> str | N
 def _save_report(
     invoice_id: str,
     report: dict[str, Any] | None,
+    report_base_name: str,
 ) -> str | None:
     if not report:
         return None
@@ -85,7 +111,7 @@ def _save_report(
         exist_ok=True,
     )
 
-    report_path = reports_dir / f"{invoice_id}.json"
+    report_path = reports_dir / f"{report_base_name}.json"
 
     report_path.write_text(
         _json(report),
@@ -237,10 +263,11 @@ def _persist_invoice_impl(
     invoice_id = _ensure_invoice_id(state)
 
     report = state.get("report")
+    report_base_name = _report_base_name(state)
 
     try:
-        report_path = _save_report(invoice_id, report)
-        html_report_path = _save_html_report(invoice_id, report)
+        report_path = _save_report(invoice_id, report, report_base_name)
+        html_report_path = _save_html_report(invoice_id, report, report_base_name)
 
         # --------------------------------------------------------
         # Effective scalar values

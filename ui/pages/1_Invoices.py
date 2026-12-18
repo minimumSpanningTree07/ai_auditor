@@ -1,6 +1,7 @@
 from __future__ import annotations
 import streamlit as st
 import pandas as pd
+from pathlib import Path
 from shared import setup_page, header, status, fmt_money
 from api_client import get_invoices, get_invoice, get_report, AgentAPIError
 
@@ -43,3 +44,5 @@ with right, st.container(border=True):
     if st.button("View JSON report",use_container_width=True):
         try: st.json(get_report(str(detail["invoice_id"])))
         except AgentAPIError as exc: st.error(str(exc))
+    if detail.get("report_path"):
+        st.caption(f"Generated report: {Path(str(detail['report_path'])).name}")

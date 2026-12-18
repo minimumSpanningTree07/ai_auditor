@@ -863,9 +863,9 @@ def query_invoice(request: QueryRequest) -> dict[str, Any]:
     # grounded attempt using the selected invoice's structured audit facts.
     if not answer and request.invoice_id:
         try:
-            from agent.rag.pipeline import _structured_invoice_context
+            from agent.rag.pipeline import _authoritative_context
             from agent.rag.generation import generate
-            context = _structured_invoice_context(request.invoice_id)
+            context = _authoritative_context(request.invoice_id)
             if context:
                 answer = str(generate(question=question, context=context) or "").strip()
                 result["context"] = context
@@ -954,6 +954,49 @@ def query_invoice(request: QueryRequest) -> dict[str, Any]:
         "fallback": False, "answer_source": "insufficient_evidence",
         "answer_needs_verification": True,
     }
+
+# ------------------------------------------------------------------
+# Reports
+# ------------------------------------------------------------------
+
+@app.get("/api/reports")
+def list_reports() -> list[dict[str, Any]]:
+    """List generated reports using the invoice source filename as the report identity."""
+    rows = db.fetch_all(
+        """
+        SELECT
+            invoice_id,
+            file_name,
+            invoice_number,
+            vendor_name,
+            validation_status,
+            recommendation,
+            report_path,
+            updated_at
+        FROM audit.invoices
+        WHERE report_path IS NOT NULL
+        ORDER BY updated_at DESC
+        """
+    )
+
+    reports = []
+    for row in rows:
+        report_path = Path(str(row.get("report_path") or ""))
+        reports.append(
+            {
+                "invoice_id": str(row.get("invoice_id")),
+                "source_file": re.sub(r"^[0-9a-f]{32}__", "", str(row.get("file_name") or ""), flags=re.IGNORECASE),
+                "invoice_number": row.get("invoice_number"),
+                "vendor_name": row.get("vendor_name"),
+                "validation_status": row.get("validation_status"),
+                "recommendation": row.get("recommendation"),
+                "report_name": report_path.name,
+                "report_format": report_path.suffix.lstrip(".").lower() or "json",
+                "updated_at": row.get("updated_at"),
+            }
+        )
+    return reports
+
 
 # ------------------------------------------------------------------
 # Report

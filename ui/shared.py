@@ -56,6 +56,7 @@ def setup_page(title: str, icon: str = "🧾") -> None:
         st.page_link("pages/2_Human_Review.py", label="Human Review", icon="👤")
         st.page_link("pages/3_Upload_Center.py", label="Upload Center", icon="⬆️")
         st.page_link("pages/4_Ask_AI.py", label="Ask AI", icon="🤖")
+        st.page_link("pages/5_Reports.py", label="Reports", icon="📄")
         st.divider()
         try:
             health_result = health()
